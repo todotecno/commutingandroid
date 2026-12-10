@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BorderStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
@@ -145,121 +148,558 @@ private fun CheckingSheetContent(
 /** Pantalla de búsqueda; siempre accesible (online y offline). */
 @Composable
 fun SearchScreen(
+    modifier: Modifier = Modifier,
     offline: Boolean = false,
     onBack: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(PageBackgroundGradient),
     ) {
-        // Header con botón retroceso
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BondiBackButton(offline, onBack)
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "Buscar",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = BondiInk,
-            )
-        }
-
-        // Contenido de búsqueda
+        // Header - White background with bottom border only (Figma spec)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .statusBarsPadding()
+                .background(Color.White)
+                .border(bottom = BorderStroke(1.dp, BondiOutlineStrong)),
         ) {
-            // Campo de búsqueda
-            SearchField(offline, onClick = {})
-            Spacer(Modifier.height(16.dp))
+            // Header row: back button + title column + offline pill (if offline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, top = 16.dp, bottom = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Back button - 40x40 circle, white bg, 1px border, 16px arrow
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, BondiOutlineStrong, CircleShape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = "Volver",
+                        modifier = Modifier.size(16.dp),
+                        colorFilter = ColorFilter.tint(if (offline) BondiInkSoft else BondiInk),
+                    )
+                }
 
-            // Estado vacío de búsqueda
-            SearchEmptyState(offline)
+                // Title column
+                Column {
+                    Text(
+                        text = "Buscar línea",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BondiInk,
+                    )
+                    Text(
+                        text = if (offline) "Sin conexión · Búsqueda desactivada" else "Line search · Colectivo, Subte, Tren y Premetro",
+                        fontSize = 12.sp,
+                        color = if (offline) BondiDanger else BondiInkSoft,
+                    )
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                // Offline pill (only in offline state) - right side of header
+                if (offline) {
+                    Row(
+                        modifier = Modifier
+                            .background(BondiDangerSoft)
+                            .border(1.dp, BondiOutlineStrong, RoundedCornerShape(9999.dp))
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_wifi_off),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            colorFilter = ColorFilter.tint(BondiDanger),
+                        )
+                        Text(
+                            text = "Sin conexión",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = BondiDanger,
+                        )
+                    }
+                }
+            }
+
+            // Search bar - always clickable
+            SearchField(
+                offline = offline,
+                onClick = { /* Search functionality not yet implemented */ }
+            )
+
+            // Filter chips row - h26, 8px gap
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(26.dp)
+                    .padding(horizontal = 16.dp, top = 8.dp, bottom = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // "Todos" - active by default
+                FilterChip(
+                    label = "Todos",
+                    selected = true,
+                    offline = offline,
+                    onClick = { /* Filter functionality not yet implemented */ }
+                )
+
+                // Colectivo
+                FilterChip(
+                    label = "Colectivo",
+                    iconRes = R.drawable.ic_colectivo,
+                    iconResOff = R.drawable.ic_colectivo_off,
+                    selected = false,
+                    offline = offline,
+                    onClick = { /* Filter functionality not yet implemented */ }
+                )
+
+                // Subte
+                FilterChip(
+                    label = "Subte",
+                    iconRes = R.drawable.ic_subte_station,
+                    iconResOff = R.drawable.ic_subte_off,
+                    selected = false,
+                    offline = offline,
+                    onClick = { /* Filter functionality not yet implemented */ }
+                )
+
+                // Tren
+                FilterChip(
+                    label = "Tren",
+                    iconRes = R.drawable.ic_tren,
+                    iconResOff = R.drawable.ic_tren_off,
+                    selected = false,
+                    offline = offline,
+                    onClick = { /* Filter functionality not yet implemented */ }
+                )
+
+                // Premetro
+                FilterChip(
+                    label = "Premetro",
+                    iconRes = R.drawable.ic_premetro,
+                    iconResOff = R.drawable.ic_premetro_off,
+                    selected = false,
+                    offline = offline,
+                    onClick = { /* Filter functionality not yet implemented */ }
+                )
+            }
+        }
+
+        // Main Content
+        if (!offline) {
+            OnlineSearchContent()
+        } else {
+            OfflineSearchContent()
         }
     }
 }
 
-/** Botón de retroceso para pantalla de búsqueda; siempre clickable (online y offline). */
+/** Contenido principal en estado online - matching Figma 2:167 */
 @Composable
-private fun BondiBackButton(offline: Boolean, onClick: () -> Unit) {
-    Box(
+private fun OnlineSearchContent() {
+    Column(
         modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(BondiSurface)
-            .border(1.dp, BondiOutlineStrong, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        // "Frecuentes cerca tuyo" section
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Section header with location
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Frecuentes cerca tuyo",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BondiInk,
+                )
+                Text(
+                    text = "Palermo · GPS",
+                    fontSize = 12.sp,
+                    color = BondiInkSoft,
+                )
+            }
+
+            // Chips row - horizontal scroll
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FrequentChip(label = "152", color = Color(0xFFBA0035), iconRes = R.drawable.ic_colectivo)
+                FrequentChip(label = "D", color = Color(0xFF00695C), iconRes = R.drawable.ic_subte_station)
+                FrequentChip(label = "60", color = Color(0xFFBA0035), iconRes = R.drawable.ic_colectivo)
+                FrequentChip(label = "Mitre", color = Color(0xFFB45309), iconRes = R.drawable.ic_tren)
+                FrequentChip(label = "39", color = Color(0xFFBA0035), iconRes = R.drawable.ic_colectivo)
+                FrequentChip(label = "B", color = Color(0xFF00695C), iconRes = R.drawable.ic_subte_station)
+                FrequentChip(label = "Premetro", color = Color(0xFF6B4E37), iconRes = R.drawable.ic_premetro)
+            }
+        }
+
+        // "Líneas en Ciudad de Buenos Aires" section
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Section header with count
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Líneas en Ciudad de Buenos Aires",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = BondiInk,
+                )
+                Text(
+                    text = "7 líneas",
+                    fontSize = 12.sp,
+                    color = BondiInkSoft,
+                )
+            }
+
+            // Line cards - sample data
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LineCard(
+                    modeColor = Color(0xFFBA0035),
+                    modeIcon = R.drawable.ic_colectivo,
+                    modeLabel = "152",
+                    title = "La Boca ↔ Olivos",
+                    subtitle = "Por Av. Libertador",
+                    eta = "3 min",
+                    etaType = "En vivo",
+                    etaColor = BondiEta,
+                )
+                LineCard(
+                    modeColor = Color(0xFF00695C),
+                    modeIcon = R.drawable.ic_subte_station,
+                    modeLabel = "D",
+                    title = "Catedral ↔ Congreso de Tucumán",
+                    subtitle = "Línea D",
+                    eta = "2 min",
+                    etaType = "Normal",
+                    etaColor = BondiBrand,
+                )
+                LineCard(
+                    modeColor = Color(0xFFBA0035),
+                    modeIcon = R.drawable.ic_colectivo,
+                    modeLabel = "60",
+                    title = "Constitución ↔ Tigre/Escobar",
+                    subtitle = "Por Panamericana",
+                    eta = "5 min",
+                    etaType = "En vivo",
+                    etaColor = BondiEta,
+                )
+                LineCard(
+                    modeColor = Color(0xFFBA0035),
+                    modeIcon = R.drawable.ic_colectivo,
+                    modeLabel = "39",
+                    title = "Barracas ↔ Chacarita",
+                    subtitle = "Por Av. Corrientes",
+                    eta = "4 min",
+                    etaType = "En vivo",
+                    etaColor = BondiEta,
+                )
+                LineCard(
+                    modeColor = Color(0xFFB45309),
+                    modeIcon = R.drawable.ic_tren,
+                    modeLabel = "Mitre",
+                    title = "Tren Mitre Ramal Tigre",
+                    subtitle = "Retiro ↔ Tigre",
+                    eta = "7 min",
+                    etaType = "A horario",
+                    etaColor = BondiBrand,
+                )
+                LineCard(
+                    modeColor = Color(0xFF00695C),
+                    modeIcon = R.drawable.ic_subte_station,
+                    modeLabel = "B",
+                    title = "L.N. Alem ↔ J.M. de Rosas",
+                    subtitle = "Línea B",
+                    eta = "3 min",
+                    etaType = "Normal",
+                    etaColor = BondiBrand,
+                )
+                LineCard(
+                    modeColor = Color(0xFF6B4E37),
+                    modeIcon = R.drawable.ic_premetro,
+                    modeLabel = "P",
+                    title = "Premetro Centro Cívico",
+                    subtitle = "General Savio ↔ Centro Cívico",
+                    eta = "9 min",
+                    etaType = "Normal",
+                    etaColor = BondiBrand,
+                )
+            }
+        }
+    }
+}
+
+/** Contenido principal en estado offline - matching Figma 22:248 */
+@Composable
+private fun OfflineSearchContent() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .border(1.dp, BondiOutlineStrong, RoundedCornerShape(16.dp))
+                .padding(25.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Icon circle - 56px, #FFDAD6 bg, 24px #93000A wifi_off
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(BondiDangerSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_wifi_off),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    colorFilter = ColorFilter.tint(BondiDanger),
+                )
+            }
+
+            Text(
+                text = "Sin conexión a internet",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = BondiInk,
+                textAlign = TextAlign.Center,
+            )
+
+            Text(
+                text = "No podemos buscar líneas ni mostrar llegadas en vivo. Revisá tu Wi‑Fi o datos móviles.",
+                fontSize = 14.sp,
+                color = BondiInkSoft,
+                textAlign = TextAlign.Center,
+            )
+
+            // Button - #003C90 rounded-full px24 py8 w/ refresh + "Reintentar conexión"
+            BondiButton(
+                text = "Reintentar conexión",
+                iconRes = R.drawable.ic_refresh,
+                onClick = { /* Retry functionality not yet implemented */ },
+            )
+        }
+    }
+}
+
+/** Chip para "Frecuentes cerca tuyo" - px12 py8, 14px icon, white 12px semibold text */
+@Composable
+private fun FrequentChip(
+    label: String,
+    color: Color,
+    iconRes: Int,
+) {
+    Row(
+        modifier = Modifier
+            .background(color)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(16.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Image(
-            painter = painterResource(R.drawable.ic_arrow_back),
-            contentDescription = "Volver",
-            modifier = Modifier.size(20.dp),
-            colorFilter = ColorFilter.tint(if (offline) BondiInkSoft else BondiInk),
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            colorFilter = ColorFilter.tint(Color.White),
+        )
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
         )
     }
 }
 
-/** Estado vacío para pantalla de búsqueda. */
+/** Card de línea - white, 1px border, rounded-16, p13, 44px rounded-12 mode badge */
 @Composable
-private fun SearchEmptyState(offline: Boolean) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun LineCard(
+    modeColor: Color,
+    modeIcon: Int,
+    modeLabel: String,
+    title: String,
+    subtitle: String,
+    eta: String,
+    etaType: String,
+    etaColor: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .border(1.dp, BondiOutlineStrong, RoundedCornerShape(16.dp))
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Mode badge - 44x44, rounded-12
         Box(
             modifier = Modifier
-                .size(80.dp)
-                .clip(CircleShape)
-                .background(if (offline) BondiSurfaceMuted else BondiBrand.copy(alpha = 0.1f)),
+                .size(44.dp)
+                .background(modeColor)
+                .clip(RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                painter = painterResource(
-                    if (offline) R.drawable.ic_search_off else R.drawable.ic_search
-                ),
+                painter = painterResource(modeIcon),
                 contentDescription = null,
-                modifier = Modifier.size(32.dp),
-                colorFilter = if (offline) ColorFilter.tint(BondiInkSoft) else ColorFilter.tint(BondiBrand),
+                modifier = Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(Color.White),
             )
         }
-        Spacer(Modifier.height(24.dp))
+
+        Spacer(Modifier.width(12.dp))
+
+        // Content column
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = BondiInk,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = BondiInkSoft,
+            )
+        }
+
+        // ETA + status column
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = eta,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = etaColor,
+            )
+            Text(
+                text = etaType,
+                fontSize = 12.sp,
+                color = BondiInkSoft,
+            )
+        }
+    }
+}
+
+/** Filter chip - h26, px13 py5, rounded-full, 16px icon + 4px gap */
+@Composable
+private fun FilterChip(
+    label: String,
+    iconRes: Int = 0,
+    iconResOff: Int = 0,
+    selected: Boolean = false,
+    offline: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val (icon, iconColor, bgColor, borderColor, textColor) = when {
+        selected && !offline -> {
+            // Active "Todos" - #003C90 bg+border, white text
+            FilterChipColors(0, Color.White, BondiBrand, BondiBrand, Color.White)
+        }
+        offline -> {
+            // Disabled - white bg, #C3C6D5 border, #4346D5 text, gray icons
+            FilterChipColors(iconResOff, BondiInkSoft, Color.White, BondiOutlineStrong, BondiInkSoft)
+        }
+        else -> {
+            // Normal unselected - white bg, 1px #C3C6D5, 16px icon + 4px gap, text #191B22
+            FilterChipColors(iconRes, modeColorForLabel(label), Color.White, BondiOutlineStrong, BondiInk)
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .height(26.dp)
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(9999.dp))
+            .padding(horizontal = 13.dp, vertical = 5.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (icon != 0) {
+            Image(
+                painter = painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                colorFilter = ColorFilter.tint(iconColor),
+            )
+        }
         Text(
-            text = if (offline) "Sin conexión a internet" else "¿Qué línea buscás?",
-            fontSize = 18.sp,
+            text = label,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = BondiInk,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = if (offline) {
-                "No podemos realizar búsquedas sin conexión. Revá tu Wi-Fi o datos móviles."
-            } else {
-                "Ingresá el nombre de una línea, parada o estación para comenzar."
-            },
-            fontSize = 14.sp,
-            color = BondiInkSoft,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 32.dp),
+            color = textColor,
         )
     }
 }
 
-/** Gradiente de fondo para páginas (page bg gradient de Figma). */
-val PageBackgroundGradient = Brush.linearGradient(
+private data class FilterChipColors(
+    val icon: Int,
+    val iconColor: Color,
+    val bgColor: Color,
+    val borderColor: Color,
+    val textColor: Color
+)
+
+/** Helper to get mode color for filter chip label */
+private fun modeColorForLabel(label: String): Color = when (label) {
+    "Colectivo" -> BondiColectivo
+    "Subte" -> BondiSubte
+    "Tren" -> BondiTren
+    "Premetro" -> BondiPremetro
+    else -> BondiInk
+}
+
+/** Gradiente de fondo para páginas (page bg gradient de Figma - horizontal 0deg). */
+val PageBackgroundGradient: Brush = Brush.linearGradient(
+    0f, 180f, // 0deg (horizontal) gradient direction
     colors = listOf(
-        Color(0xFFEEF2F7),
-        Color(0xFFFAF8FF),
-        Color(0xFFFFFFFF),
-    ),
-    angle = 90f,
+        BondiBgGradientStart,
+        BondiBgGradientMid,
+        BondiBgGradientEnd,
+    )
 )

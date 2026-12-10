@@ -40,6 +40,7 @@ import com.todotecno.commuting.ui.theme.BondiBrand
 import com.todotecno.commuting.ui.theme.BondiColectivo
 import com.todotecno.commuting.ui.theme.BondiDanger
 import com.todotecno.commuting.ui.theme.BondiDangerBg
+import com.todotecno.commuting.ui.theme.BondiDisabled
 import com.todotecno.commuting.ui.theme.BondiInk
 import com.todotecno.commuting.ui.theme.BondiInkMuted
 import com.todotecno.commuting.ui.theme.BondiInkSoft
@@ -236,42 +237,34 @@ fun RowScope.NavButton(
     }
 }
 
-/** Barra de busqueda; clickable siempre (online o offline). */
+/** Barra de busqueda para pantalla de búsqueda; clickable siempre (online o offline).
+ *  Diseño Figma: white background, border #C3C6D5, opacity 0.75 when offline.
+ */
 @Composable
 fun SearchField(offline: Boolean, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pillFlotante(radio = 14.dp)
-            .background(if (offline) BondiSurfaceMuted else BondiSurface)
-            .height(48.dp)
-            .padding(horizontal = 10.dp)
+            .height(42.dp)
+            .background(BondiSurface, RoundedCornerShape(9999.dp))
+            .border(1.dp, BondiOutlineStrong, RoundedCornerShape(9999.dp))
+            .padding(start = 17.dp, end = 6.dp, top = 5.dp, bottom = 5.dp)
+            .alpha(if (offline) 0.75f else 1f)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(
-                if (offline) R.drawable.ic_search_off else R.drawable.ic_search
-            ),
-            contentDescription = null,
-            modifier = Modifier
-                .size(16.dp)
-                .padding(start = 4.dp),
-            colorFilter = if (offline) ColorFilter.tint(BondiInkSoft) else null,
-        )
         Text(
-            text = if (offline) "Sin conexión · Búsqueda desactivada" else "Buscar línea (152, Subte D, Mitre)…",
+            text = if (offline) "Sin conexión · Búsqueda desactivada" else "Ej: 152, Línea D, Mitre, Premetro...",
             fontSize = 14.sp,
-            color = BondiInkSoft,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp),
+            color = if (offline) BondiInkSoft else BondiInkMuted,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
         )
         Box(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(if (offline) BondiSurfacePale else BondiBrand),
+                .background(if (offline) BondiDisabled else BondiBrand),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -279,8 +272,8 @@ fun SearchField(offline: Boolean, onClick: () -> Unit = {}) {
                     if (offline) R.drawable.ic_search_off else R.drawable.ic_search
                 ),
                 contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                colorFilter = if (offline) ColorFilter.tint(BondiInkSoft) else null,
+                modifier = Modifier.size(16.dp),
+                colorFilter = ColorFilter.tint(if (offline) BondiInkSoft else Color.White),
             )
         }
     }
