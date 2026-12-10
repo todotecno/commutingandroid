@@ -11,6 +11,6 @@ import com.todotecno.commuting.ui.map.MapScreen
 @Composable
 fun CommutingApp() {
     Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-        MapScreen(modifier = Modifier.padding(innerPadding))
+        HomeScreen(modifier = Modifier.padding(innerPadding))
     }
 }

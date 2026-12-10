@@ -19,7 +19,8 @@ private val DarkColors = darkColorScheme(primary = Color(0xFF90CAF9))
 @Composable
 fun CommutingTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    // El diseno de BondiMap es fijo (claro), asi que se desactiva el color dinamico.
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

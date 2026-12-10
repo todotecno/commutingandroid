@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -12,18 +13,34 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.maplibre.android.MapLibre
+import org.maplibre.android.MapLibreMap
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private val OBELISCO = LatLng(-34.6037, -58.3816)
 
-/** Mapa base con MapLibre + tiles de OpenFreeMap, centrado en CABA. */
+/** Centro de la Home: Plaza Italia, donde se ven los pines del diseno. */
+val PLAZA_ITALIA = LatLng(-34.5987, -58.3838)
+const val HOME_ZOOM = 14.5
+
+/**
+ * Mapa base con MapLibre + tiles de OpenFreeMap, centrado en CABA.
+ *
+ * [onMapReady] expone la instancia para agregar pines/proyecciones.
+ * [onCameraChanged] se dispara con cada movimiento de camara (para
+ * reposicionar overlays Compose anclados al mapa).
+ */
 @Composable
-fun MapScreen(modifier: Modifier = Modifier) {
+fun MapScreen(
+    modifier: Modifier = Modifier,
+    onMapReady: (MapLibreMap) -> Unit = {},
+    onCameraChanged: () -> Unit = {},
+) {
     val context = LocalContext.current
     val mapView = rememberMapViewWithLifecycle(context)
+    val onMapReadyRef = rememberUpdatedState(onMapReady)
+    val onCameraChangedRef = rememberUpdatedState(onCameraChanged)
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
@@ -32,9 +49,12 @@ fun MapScreen(modifier: Modifier = Modifier) {
                 getMapAsync { map ->
                     map.setStyle(STYLE_URL)
                     map.cameraPosition = CameraPosition.Builder()
-                        .target(OBELISCO)
-                        .zoom(12.0)
+                        .target(PLAZA_ITALIA)
+                        .zoom(HOME_ZOOM)
                         .build()
+                    map.addOnCameraMoveListener { onCameraChangedRef.invoke() }
+                    map.addOnCameraIdleListener { onCameraChangedRef.invoke() }
+                    onMapReadyRef.invoke(map)
                 }
             }
         }
