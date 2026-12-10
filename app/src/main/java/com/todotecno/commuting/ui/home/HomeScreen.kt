@@ -4,10 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,12 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BorderStroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -140,6 +143,7 @@ private fun CheckingSheetContent(
         BondiButton(
             text = "Reintentar ahora",
             iconRes = R.drawable.ic_refresh,
+            backgroundColor = BondiBrand,
             onClick = onRetry,
         )
     }
@@ -162,14 +166,13 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .background(Color.White)
-                .border(bottom = BorderStroke(1.dp, BondiOutlineStrong)),
+                .background(Color.White),
         ) {
             // Header row: back button + title column + offline pill (if offline)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, top = 16.dp, bottom = 13.dp),
+                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -191,28 +194,30 @@ fun SearchScreen(
                     )
                 }
 
-                // Title column
-                Column {
+                // Title column - takes the remaining space so the offline pill keeps its width
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Buscar línea",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = BondiInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = if (offline) "Sin conexión · Búsqueda desactivada" else "Line search · Colectivo, Subte, Tren y Premetro",
                         fontSize = 12.sp,
                         color = if (offline) BondiDanger else BondiInkSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-
-                Spacer(Modifier.weight(1f))
 
                 // Offline pill (only in offline state) - right side of header
                 if (offline) {
                     Row(
                         modifier = Modifier
-                            .background(BondiDangerSoft)
+                            .background(BondiDangerSoft, RoundedCornerShape(9999.dp))
                             .border(1.dp, BondiOutlineStrong, RoundedCornerShape(9999.dp))
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -229,6 +234,7 @@ fun SearchScreen(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = BondiDanger,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -240,14 +246,14 @@ fun SearchScreen(
                 onClick = { /* Search functionality not yet implemented */ }
             )
 
-            // Filter chips row - h26, 8px gap
+            // Filter chips row - 8px gap
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(26.dp)
-                    .padding(horizontal = 16.dp, top = 8.dp, bottom = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 // "Todos" - active by default
                 FilterChip(
@@ -297,6 +303,7 @@ fun SearchScreen(
                     onClick = { /* Filter functionality not yet implemented */ }
                 )
             }
+            HorizontalDivider(thickness = 1.dp, color = BondiOutlineStrong)
         }
 
         // Main Content
@@ -513,6 +520,7 @@ private fun OfflineSearchContent() {
             BondiButton(
                 text = "Reintentar conexión",
                 iconRes = R.drawable.ic_refresh,
+                backgroundColor = BondiBrand,
                 onClick = { /* Retry functionality not yet implemented */ },
             )
         }
@@ -579,7 +587,7 @@ private fun LineCard(
         ) {
             Image(
                 painter = painterResource(modeIcon),
-                contentDescription = null,
+                contentDescription = modeLabel,
                 modifier = Modifier.size(20.dp),
                 colorFilter = ColorFilter.tint(Color.White),
             )
@@ -625,7 +633,7 @@ private fun LineCard(
     }
 }
 
-/** Filter chip - h26, px13 py5, rounded-full, 16px icon + 4px gap */
+/** Filter chip - rounded-full, px13 py6, 16dp icon + 4dp gap (Figma Search spec). */
 @Composable
 private fun FilterChip(
     label: String,
@@ -635,27 +643,38 @@ private fun FilterChip(
     offline: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val (icon, iconColor, bgColor, borderColor, textColor) = when {
-        selected && !offline -> {
-            // Active "Todos" - #003C90 bg+border, white text
-            FilterChipColors(0, Color.White, BondiBrand, BondiBrand, Color.White)
-        }
-        offline -> {
-            // Disabled - white bg, #C3C6D5 border, #4346D5 text, gray icons
-            FilterChipColors(iconResOff, BondiInkSoft, Color.White, BondiOutlineStrong, BondiInkSoft)
-        }
-        else -> {
-            // Normal unselected - white bg, 1px #C3C6D5, 16px icon + 4px gap, text #191B22
-            FilterChipColors(iconRes, modeColorForLabel(label), Color.White, BondiOutlineStrong, BondiInk)
-        }
+    // Colors per state (Figma: online unselected = white bg / gray border / mode-color icon / ink text;
+    // active "Todos" = brand bg+border / white text; offline = white bg / gray border / gray icon+text)
+    val bgColor = when {
+        offline -> Color.White
+        selected -> BondiBrand
+        else -> Color.White
+    }
+    val borderColor = when {
+        selected && !offline -> BondiBrand
+        else -> BondiOutlineStrong
+    }
+    val textColor = when {
+        offline -> BondiInkSoft
+        selected -> Color.White
+        else -> BondiInk
+    }
+    val icon = when {
+        offline -> iconResOff
+        selected -> 0
+        else -> iconRes
+    }
+    val iconColor = when {
+        offline -> BondiInkSoft
+        selected -> Color.White
+        else -> modeColorForLabel(label)
     }
 
     Row(
         modifier = Modifier
-            .height(26.dp)
-            .background(bgColor)
+            .background(bgColor, RoundedCornerShape(9999.dp))
             .border(1.dp, borderColor, RoundedCornerShape(9999.dp))
-            .padding(horizontal = 13.dp, vertical = 5.dp)
+            .padding(horizontal = 13.dp, vertical = 6.dp)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -677,14 +696,6 @@ private fun FilterChip(
     }
 }
 
-private data class FilterChipColors(
-    val icon: Int,
-    val iconColor: Color,
-    val bgColor: Color,
-    val borderColor: Color,
-    val textColor: Color
-)
-
 /** Helper to get mode color for filter chip label */
 private fun modeColorForLabel(label: String): Color = when (label) {
     "Colectivo" -> BondiColectivo
@@ -695,11 +706,10 @@ private fun modeColorForLabel(label: String): Color = when (label) {
 }
 
 /** Gradiente de fondo para páginas (page bg gradient de Figma - horizontal 0deg). */
-val PageBackgroundGradient: Brush = Brush.linearGradient(
-    0f, 180f, // 0deg (horizontal) gradient direction
+val PageBackgroundGradient: Brush = Brush.horizontalGradient(
     colors = listOf(
         BondiBgGradientStart,
         BondiBgGradientMid,
         BondiBgGradientEnd,
-    )
+    ),
 )

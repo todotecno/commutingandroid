@@ -131,6 +131,7 @@ fun OfflineEmptyCard(
         BondiButton(
             text = "Reintentar conexión",
             iconRes = R.drawable.ic_refresh,
+            backgroundColor = BondiBrand,
             onClick = onRetry,
         )
     }
@@ -368,24 +369,30 @@ fun RecenterButton(offline: Boolean = false, onClick: () -> Unit = {}) {
     }
 }
 
-/** Boton primario redondo ("Reintentar conexión"). */
+/** Botón primario redondo - rounded-full, px24 py8 (Figma spec para "Reintentar conexión"). */
 @Composable
-fun BondiButton(text: String, iconRes: Int, enabled: Boolean = true, onClick: () -> Unit) {
+fun BondiButton(
+    text: String,
+    iconRes: Int,
+    enabled: Boolean = true,
+    backgroundColor: Color = BondiBrand,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(BondiBrand)
+            .background(backgroundColor, RoundedCornerShape(9999.dp))
+            .clip(RoundedCornerShape(9999.dp))
             .alpha(if (enabled) 1f else 0.5f)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .height(40.dp)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Image(
             painter = painterResource(iconRes),
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(16.dp),
+            colorFilter = ColorFilter.tint(Color.White),
         )
         Text(
             text = text,
