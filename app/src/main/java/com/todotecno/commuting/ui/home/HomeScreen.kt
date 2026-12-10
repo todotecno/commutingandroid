@@ -17,20 +17,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.accompanist.permissions.ExperimentalPermissionsApi
+import com.google.accompanist.permissions.MultiplePermissionsState
+import com.google.accompanist.permissions.isGranted
+import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.todotecno.commuting.R
+import com.todotecno.commuting.data.LocationProvider
+import com.todotecno.commuting.ui.map.MapController
 import com.todotecno.commuting.ui.map.MapScreen
 import com.todotecno.commuting.ui.theme.*
+import org.maplibre.android.geometry.LatLng
 
+@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -39,14 +55,88 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val checking = state.chequeando
     val offline = !state.enLinea && !checking
+    // Solo bloquear botones de navegación (no el recenter) cuando offline o checking
     val bloqueado = offline || checking
     // Offline arranca expandido; online arranca minimizado.
     var expandido by rememberSaveable(offline) { mutableStateOf(offline) }
 
+    // Controlador del mapa para interactuar desde Compose
+    var mapController by remember { mutableStateOf<MapController?>(null) }
+
+    // Estado de permiso de ubicación usando Accompanist (acepta precisa o aproximada)
+    val locationPermissionState = rememberMultiplePermissionsState(
+        permissions = listOf(
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+        ),
+    )
+    val hasLocationPermission = locationPermissionState.permissions.any { it.status.isGranted }
+    var permissionRequestedOnce by rememberSaveable { mutableStateOf(false) }
+    var pendingRecenter by remember { mutableStateOf(false) }
+
+    // Pedir permiso de ubicación al iniciar si todavía no está concedido
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission && !permissionRequestedOnce) {
+            permissionRequestedOnce = true
+            locationPermissionState.launchMultiplePermissionRequest()
+        }
+    }
+
+    // Cuando el usuario concede permisos, iniciar actualizaciones de ubicación
+    LaunchedEffect(hasLocationPermission) {
+        if (hasLocationPermission) {
+            viewModel.locationProvider.forceStartLocationUpdates()
+        }
+    }
+
+    // Habilitar/deshabilitar capa de ubicación del usuario según permisos
+    LaunchedEffect(mapController, hasLocationPermission) {
+        mapController?.setUserLocationEnabled(hasLocationPermission)
+    }
+
+    // Actualizar el punto en el mapa cada vez que cambia la ubicación (y centrar si había un tap pendiente)
+    LaunchedEffect(mapController, state.locationState, hasLocationPermission) {
+        val controller = mapController ?: return@LaunchedEffect
+        val loc = (state.locationState as? LocationProvider.LocationState.Success)?.location ?: return@LaunchedEffect
+        if (hasLocationPermission) {
+            controller.updateUserLocation(loc)
+            if (pendingRecenter) {
+                controller.animateToUserLocation(LatLng(loc.latitude, loc.longitude))
+                pendingRecenter = false
+            }
+        }
+    }
+
+    // Observar solicitudes de re-centrado del LocationProvider
+    val currentMapController by rememberUpdatedState(mapController)
+    val currentLocationState by rememberUpdatedState(state.locationState)
+    LaunchedEffect(viewModel) {
+        viewModel.locationProvider.recenterRequests.collect {
+            val loc = (currentLocationState as? LocationProvider.LocationState.Success)?.location
+            val controller = currentMapController
+            if (loc != null && controller != null) {
+                controller.animateToUserLocation(LatLng(loc.latitude, loc.longitude))
+                pendingRecenter = false
+            } else {
+                pendingRecenter = true
+                viewModel.locationProvider.forceStartLocationUpdates()
+            }
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         // Solo mostrar el mapa si no estamos en la pantalla de búsqueda
         if (state.nav != NavHome.Busqueda) {
-            MapScreen()
+            MapScreen(
+                onMapReady = { controller ->
+                    mapController = controller
+                    controller.setUserLocationEnabled(hasLocationPermission)
+                    val loc = (currentLocationState as? LocationProvider.LocationState.Success)?.location
+                    if (hasLocationPermission && loc != null) {
+                        controller.updateUserLocation(loc)
+                    }
+                },
+            )
         }
 
         // Solo mostrar el header y bottom sheet si no estamos en la pantalla de búsqueda
@@ -67,11 +157,17 @@ fun HomeScreen(
                     modifier = Modifier.pillFlotante(radio = 22.dp).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    NavButton("Seguir línea · Track", R.drawable.ic_navigation,
-                        state.nav == NavHome.SeguirLinea && !bloqueado, !bloqueado,
+                    NavButton(
+                        "Seguir línea · Track",
+                        R.drawable.ic_navigation,
+                        (state.nav == NavHome.SeguirLinea) && !bloqueado,
+                        !bloqueado,
                     ) { viewModel.cambiarNav(NavHome.SeguirLinea) }
-                    NavButton("Planear ruta · Route", R.drawable.ic_route,
-                        state.nav == NavHome.PlanearRuta && !bloqueado, !bloqueado,
+                    NavButton(
+                        "Planear ruta · Route",
+                        R.drawable.ic_route,
+                        (state.nav == NavHome.PlanearRuta) && !bloqueado,
+                        !bloqueado,
                     ) { viewModel.cambiarNav(NavHome.PlanearRuta) }
                 }
                 SearchField(bloqueado) { viewModel.cambiarNav(NavHome.Busqueda) }
@@ -79,14 +175,22 @@ fun HomeScreen(
             }
 
             Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                // TODO: conectar el botón con la cámara y la ubicación del usuario.
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     AttributionPill()
-                    RecenterButton(bloqueado)
+                    RecenterButtonWithPermission(
+                        locationPermissionState = locationPermissionState,
+                        hasPermission = hasLocationPermission,
+                        permissionRequestedOnce = permissionRequestedOnce,
+                        onPermissionRequested = {
+                            permissionRequestedOnce = true
+                            pendingRecenter = true
+                        },
+                        viewModel = viewModel,
+                    )
                 }
                 AnchoredSheet(expandido, onToggle = { expandido = !expandido }) {
                     when {
@@ -101,8 +205,7 @@ fun HomeScreen(
             // Renderizar pantalla de búsqueda cuando nav == Busqueda
             SearchScreen(
                 offline = offline,
-                onBack = { viewModel.cambiarNav(NavHome.SeguirLinea) }
-            )
+            ) { viewModel.cambiarNav(NavHome.SeguirLinea) }
         }
     }
 }
@@ -243,8 +346,7 @@ fun SearchScreen(
             // Search bar - always clickable
             SearchField(
                 offline = offline,
-                onClick = { /* Search functionality not yet implemented */ }
-            )
+            ) { /* Search functionality not yet implemented */ }
 
             // Filter chips row - 8px gap
             Row(
@@ -260,8 +362,7 @@ fun SearchScreen(
                     label = "Todos",
                     selected = true,
                     offline = offline,
-                    onClick = { /* Filter functionality not yet implemented */ }
-                )
+                ) { /* Filter functionality not yet implemented */ }
 
                 // Colectivo
                 FilterChip(
@@ -270,8 +371,7 @@ fun SearchScreen(
                     iconResOff = R.drawable.ic_colectivo_off,
                     selected = false,
                     offline = offline,
-                    onClick = { /* Filter functionality not yet implemented */ }
-                )
+                ) { /* Filter functionality not yet implemented */ }
 
                 // Subte
                 FilterChip(
@@ -280,8 +380,7 @@ fun SearchScreen(
                     iconResOff = R.drawable.ic_subte_off,
                     selected = false,
                     offline = offline,
-                    onClick = { /* Filter functionality not yet implemented */ }
-                )
+                ) { /* Filter functionality not yet implemented */ }
 
                 // Tren
                 FilterChip(
@@ -290,8 +389,7 @@ fun SearchScreen(
                     iconResOff = R.drawable.ic_tren_off,
                     selected = false,
                     offline = offline,
-                    onClick = { /* Filter functionality not yet implemented */ }
-                )
+                ) { /* Filter functionality not yet implemented */ }
 
                 // Premetro
                 FilterChip(
@@ -300,8 +398,7 @@ fun SearchScreen(
                     iconResOff = R.drawable.ic_premetro_off,
                     selected = false,
                     offline = offline,
-                    onClick = { /* Filter functionality not yet implemented */ }
-                )
+                ) { /* Filter functionality not yet implemented */ }
             }
             HorizontalDivider(thickness = 1.dp, color = BondiOutlineStrong)
         }
@@ -521,8 +618,7 @@ private fun OfflineSearchContent() {
                 text = "Reintentar conexión",
                 iconRes = R.drawable.ic_refresh,
                 backgroundColor = BondiBrand,
-                onClick = { /* Retry functionality not yet implemented */ },
-            )
+            ) { /* Retry functionality not yet implemented */ }
         }
     }
 }
@@ -703,6 +799,59 @@ private fun modeColorForLabel(label: String): Color = when (label) {
     "Tren" -> BondiTren
     "Premetro" -> BondiPremetro
     else -> BondiInk
+}
+
+/** Botón de re-centrar con manejo de permisos de ubicación. */
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+fun RecenterButtonWithPermission(
+    locationPermissionState: MultiplePermissionsState,
+    hasPermission: Boolean,
+    permissionRequestedOnce: Boolean,
+    onPermissionRequested: () -> Unit,
+    viewModel: HomeViewModel,
+    disabled: Boolean = false,
+) {
+    val context = LocalContext.current
+
+    Box(
+        modifier = Modifier
+            .shadow(2.dp, CircleShape)
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(BondiSurface)
+            .then(
+                if (disabled) Modifier
+                else Modifier
+                    .clickable {
+                        if (hasPermission) {
+                            viewModel.recenterToUserLocation()
+                        } else if (!locationPermissionState.shouldShowRationale && permissionRequestedOnce) {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            )
+                            context.startActivity(intent)
+                        } else {
+                            onPermissionRequested()
+                            locationPermissionState.launchMultiplePermissionRequest()
+                        }
+                    }
+                    .semantics { contentDescription = "Centrar en mi ubicación" }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(
+                if (!hasPermission) R.drawable.ic_my_location_off else R.drawable.ic_my_location
+            ),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            colorFilter = ColorFilter.tint(
+                if (disabled || !hasPermission) BondiInkSoft else BondiInk
+            ),
+        )
+    }
 }
 
 /** Gradiente de fondo para páginas (page bg gradient de Figma - horizontal 0deg). */
