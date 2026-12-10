@@ -13,6 +13,7 @@ val BondiSurfaceTint = Color(0xFFF8FAFD)
 val BondiSurfaceMuted = Color(0xFFF1F4F9)
 val BondiSurfacePale = Color(0xFFEEF2F7)
 val BondiOutline = Color(0xFFE2E8F0)
+val BondiOutlineStrong = Color(0xFFC3C6D5) // borde del bottom sheet
 
 // Marca
 val BondiBrand = Color(0xFF003C90)        // azul CABA
@@ -35,3 +36,13 @@ val BondiDanger = Color(0xFF93000A)       // sin conexion
 val BondiDangerBg = Color(0xFFFFDAD4)
 val BondiWarnInk = Color(0xFF763700)
 val BondiWarnBg = Color(0xFFFFDDB8)
+
+// Gradientes de fondo (Figma: linear-gradient 90deg)
+val BondiBgGradientStart = Color(0xFFEEF2F7)   // #EEF2F7
+val BondiBgGradientMid = Color(0xFFFAF8FF)     // #FAF8FF
+val BondiBgGradientEnd = Color(0xFFFFFFFF)     // #FFFFFF
+
+// Sombras (elevation tokens from Figma)
+val BondiShadowBottomSheet = Color(0x1A000000) // #0000001A for bottom sheet shadow
+val BondiShadowCard = Color(0x1A000000)        // #0000001A for card shadow
+val BondiShadowFloating = Color(0x1F191B22)    // #1F191B22 for floating pills
