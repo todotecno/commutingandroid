@@ -9,7 +9,8 @@ Diseño: [Figma · BondiMap BA](https://www.figma.com/design/oXROpX5SnooJngCzU6m
 |---|---|
 | Home (expandida y minimizada) | Implementada, sin pines ni ruta sobre el mapa |
 | Home offline (expandida y minimizada) | Implementada |
-| Buscar línea | Pendiente |
+| Buscar línea | Implementada, sin datos |
+| Buscar línea offline | Implementada |    
 | Seguir línea (colectivo) | Pendiente |
 | Seguir subte y tren | Pendiente |
 
