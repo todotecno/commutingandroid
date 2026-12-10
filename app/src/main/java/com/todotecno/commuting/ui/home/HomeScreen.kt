@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -13,10 +14,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.todotecno.commuting.R
 import com.todotecno.commuting.ui.map.MapScreen
 import com.todotecno.commuting.ui.theme.*
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

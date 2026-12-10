@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.todotecno.commuting.ui.map.MapScreen
+import com.todotecno.commuting.ui.home.HomeScreen
 
 /** Raíz de la UI. Acá se va a enganchar la navegación (Modo 1 / Modo 2). */
 @Composable
