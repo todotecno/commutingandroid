@@ -13,9 +13,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.maplibre.android.MapLibre
-import org.maplibre.android.MapLibreMap
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
@@ -39,8 +39,8 @@ fun MapScreen(
 ) {
     val context = LocalContext.current
     val mapView = rememberMapViewWithLifecycle(context)
-    val onMapReadyRef = rememberUpdatedState(onMapReady)
-    val onCameraChangedRef = rememberUpdatedState(onCameraChanged)
+    val onMapReadyParam = rememberUpdatedState(onMapReady)
+    val onCameraChangedParam = rememberUpdatedState(onCameraChanged)
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
@@ -52,9 +52,9 @@ fun MapScreen(
                         .target(PLAZA_ITALIA)
                         .zoom(HOME_ZOOM)
                         .build()
-                    map.addOnCameraMoveListener { onCameraChangedRef.invoke() }
-                    map.addOnCameraIdleListener { onCameraChangedRef.invoke() }
-                    onMapReadyRef.invoke(map)
+                    map.addOnCameraMoveListener { onCameraChangedParam.value() }
+                    map.addOnCameraIdleListener { onCameraChangedParam.value() }
+                    onMapReadyParam.value(map)
                 }
             }
         }
