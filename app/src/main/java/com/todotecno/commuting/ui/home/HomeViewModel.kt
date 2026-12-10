@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Pestañas de navegacion del header. */
-enum class NavHome { SeguirLinea, PlanearRuta }
+enum class NavHome { SeguirLinea, PlanearRuta, Busqueda }
 
 data class HomeUiState(
     /** true mientras se espera la respuesta del API GCBA. */

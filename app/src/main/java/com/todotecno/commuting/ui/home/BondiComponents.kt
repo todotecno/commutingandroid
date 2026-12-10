@@ -236,16 +236,17 @@ fun RowScope.NavButton(
     }
 }
 
-/** Barra de busqueda; en offline queda deshabilitada. */
+/** Barra de busqueda; clickable siempre (online o offline). */
 @Composable
-fun SearchField(offline: Boolean) {
+fun SearchField(offline: Boolean, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pillFlotante(radio = 14.dp)
             .background(if (offline) BondiSurfaceMuted else BondiSurface)
             .height(48.dp)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 10.dp)
+            .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
