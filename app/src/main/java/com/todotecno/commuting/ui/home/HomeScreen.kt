@@ -33,6 +33,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -41,10 +42,9 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.todotecno.commuting.R
 import com.todotecno.commuting.data.LocationProvider
-import com.todotecno.commuting.ui.map.MapController
+import com.todotecno.commuting.ui.map.MapControllerImpl
 import com.todotecno.commuting.ui.map.MapScreen
 import com.todotecno.commuting.ui.theme.*
-import org.maplibre.android.geometry.LatLng
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
@@ -60,10 +60,11 @@ fun HomeScreen(
     // Offline arranca expandido; online arranca minimizado.
     var expandido by rememberSaveable(offline) { mutableStateOf(offline) }
 
-    // Controlador del mapa para interactuar desde Compose
-    var mapController by remember { mutableStateOf<MapController?>(null) }
+    // Controlador del mapa. Vive con la Home: el mapa NO se destruye al abrir la búsqueda.
+    val appContext = LocalContext.current.applicationContext
+    val mapController = remember(appContext) { MapControllerImpl(appContext) }
 
-    // Estado de permiso de ubicación usando Accompanist (acepta precisa o aproximada)
+    // Permiso de ubicación (acepta precisa o aproximada)
     val locationPermissionState = rememberMultiplePermissionsState(
         permissions = listOf(
             android.Manifest.permission.ACCESS_FINE_LOCATION,
@@ -72,9 +73,12 @@ fun HomeScreen(
     )
     val hasLocationPermission = locationPermissionState.permissions.any { it.status.isGranted }
     var permissionRequestedOnce by rememberSaveable { mutableStateOf(false) }
-    var pendingRecenter by remember { mutableStateOf(false) }
+    // El usuario tocó "centrar" sin permiso: al concederlo, centramos.
+    var recenterAfterPermission by remember { mutableStateOf(false) }
 
-    // Pedir permiso de ubicación al iniciar si todavía no está concedido
+    val userLocation = (state.locationState as? LocationProvider.LocationState.Success)?.location
+
+    // Pedir permiso al iniciar si todavía no está concedido
     LaunchedEffect(Unit) {
         if (!hasLocationPermission && !permissionRequestedOnce) {
             permissionRequestedOnce = true
@@ -82,64 +86,38 @@ fun HomeScreen(
         }
     }
 
-    // Cuando el usuario concede permisos, iniciar actualizaciones de ubicación
+    // Al conceder permiso: arrancar el GPS y, si el usuario lo había pedido, centrar.
     LaunchedEffect(hasLocationPermission) {
         if (hasLocationPermission) {
             viewModel.locationProvider.forceStartLocationUpdates()
-        }
-    }
-
-    // Habilitar/deshabilitar capa de ubicación del usuario según permisos
-    LaunchedEffect(mapController, hasLocationPermission) {
-        mapController?.setUserLocationEnabled(hasLocationPermission)
-    }
-
-    // Actualizar el punto en el mapa cada vez que cambia la ubicación (y centrar si había un tap pendiente)
-    LaunchedEffect(mapController, state.locationState, hasLocationPermission) {
-        val controller = mapController ?: return@LaunchedEffect
-        val loc = (state.locationState as? LocationProvider.LocationState.Success)?.location ?: return@LaunchedEffect
-        if (hasLocationPermission) {
-            controller.updateUserLocation(loc)
-            if (pendingRecenter) {
-                controller.animateToUserLocation(LatLng(loc.latitude, loc.longitude))
-                pendingRecenter = false
+            if (recenterAfterPermission) {
+                recenterAfterPermission = false
+                viewModel.recenterToUserLocation()
             }
         }
     }
 
-    // Observar solicitudes de re-centrado del LocationProvider
-    val currentMapController by rememberUpdatedState(mapController)
-    val currentLocationState by rememberUpdatedState(state.locationState)
-    LaunchedEffect(viewModel) {
+    // Dibujar (o ocultar) el punto del usuario cada vez que cambia la ubicación o el permiso.
+    LaunchedEffect(mapController, userLocation, hasLocationPermission) {
+        mapController.setUserLocation(if (hasLocationPermission) userLocation else null)
+    }
+
+    // Pedidos de re-centrado del botón. Si todavía no hay fix, se pide GPS y el controlador
+    // queda esperando el primer punto.
+    val currentLocation by rememberUpdatedState(userLocation)
+    LaunchedEffect(viewModel, mapController) {
         viewModel.locationProvider.recenterRequests.collect {
-            val loc = (currentLocationState as? LocationProvider.LocationState.Success)?.location
-            val controller = currentMapController
-            if (loc != null && controller != null) {
-                controller.animateToUserLocation(LatLng(loc.latitude, loc.longitude))
-                pendingRecenter = false
-            } else {
-                pendingRecenter = true
+            if (currentLocation == null) {
                 viewModel.locationProvider.forceStartLocationUpdates()
             }
+            mapController.centerOnUser()
         }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Solo mostrar el mapa si no estamos en la pantalla de búsqueda
-        if (state.nav != NavHome.Busqueda) {
-            MapScreen(
-                onMapReady = { controller ->
-                    mapController = controller
-                    controller.setUserLocationEnabled(hasLocationPermission)
-                    val loc = (currentLocationState as? LocationProvider.LocationState.Success)?.location
-                    if (hasLocationPermission && loc != null) {
-                        controller.updateUserLocation(loc)
-                    }
-                },
-            )
-        }
+        // El mapa queda montado siempre; la búsqueda se dibuja encima.
+        MapScreen(controller = mapController)
 
-        // Solo mostrar el header y bottom sheet si no estamos en la pantalla de búsqueda
         if (state.nav != NavHome.Busqueda) {
             Column(
                 modifier = Modifier
@@ -187,7 +165,7 @@ fun HomeScreen(
                         permissionRequestedOnce = permissionRequestedOnce,
                         onPermissionRequested = {
                             permissionRequestedOnce = true
-                            pendingRecenter = true
+                            recenterAfterPermission = true
                         },
                         viewModel = viewModel,
                     )
@@ -202,7 +180,7 @@ fun HomeScreen(
                 }
             }
         } else {
-            // Renderizar pantalla de búsqueda cuando nav == Busqueda
+            // Pantalla de búsqueda: opaca, tapa el mapa sin destruirlo.
             SearchScreen(
                 offline = offline,
             ) { viewModel.cambiarNav(NavHome.SeguirLinea) }

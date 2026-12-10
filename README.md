@@ -9,7 +9,7 @@ Diseño: [Figma · BondiMap BA](https://www.figma.com/design/oXROpX5SnooJngCzU6m
 |---|---|
 | Home (expandida y minimizada) | Implementada, sin pines ni ruta sobre el mapa |
 | Home offline (expandida y minimizada) | Implementada |
-| Buscar línea | Implementada, sin datos |
+| Buscar línea | Implementada, sin datos (ya no se cierra la app al abrirla) |
 | Buscar línea offline | Implementada |    
 | Seguir línea (colectivo) | Pendiente |
 | Seguir subte y tren | Pendiente |
@@ -19,7 +19,13 @@ Diseño: [Figma · BondiMap BA](https://www.figma.com/design/oXROpX5SnooJngCzU6m
 - Verificación de conexión con la API y estado offline con reintento.
 - Panel anclado "Transporte cercano": selector de línea, ETA en vivo y estación cercana.
 - Filtro por modo de transporte (afecta el panel).
-- Pendiente: búsqueda, planificador de rutas, ubicación GPS y botón de re-centrar.
+- Ubicación del usuario: punto azul sobre el mapa y botón "Centrar en mi ubicación" (pide permiso si hace falta).
+- Pendiente: filtrar y buscar líneas, planificador de rutas, seguimiento de línea.
+
+## Ubicación y pruebas
+- Requiere permiso de ubicación (precisa o aproximada). Si se niega para siempre, el botón abre los ajustes de la app.
+- En el emulador no hay ubicación por defecto: en Android Studio, abrir *Extended controls → Location* y enviar una coordenada (por ejemplo Plaza Italia: -34.5987, -58.3838) para ver el punto y probar el botón de centrar.
+- Estado sin verificar en dispositivo: el código se revisó leyéndolo, pero no se compiló ni se corrió en un emulador o celular en esta versión. Ver los issues abiertos.
 
 ## Datos
 La clave de la API del GCBA todavía es un placeholder (`GcbaApi.API_KEY`), así que **la app siempre muestra la pantalla offline**, aunque haya internet.
@@ -58,6 +64,9 @@ app/src/main/java/com/todotecno/commuting/
 ```
 
 ## Cambios recientes
+- **Crash al abrir la búsqueda corregido.** Antes, al abrir la búsqueda el mapa se destruía pero el controlador seguía apuntando a él, y las actualizaciones de GPS lo tocaban después y la app caía. Ahora el mapa queda montado debajo de la búsqueda y el controlador se desconecta explícitamente cuando el mapa se destruye.
+- **Punto de ubicación del usuario.** Se dibuja con una capa GeoJSON propia (`ui/map/MapScreen.kt`) en lugar del `LocationComponent` de MapLibre, que no mostraba el punto. Se actualiza con cada fix del GPS y se oculta si no hay permiso.
+- **Botón de centrar.** Si ya hay ubicación, anima la cámara al usuario. Si todavía no hay fix, pide el GPS y centra apenas llega la primera posición. Si el permiso se concede desde el botón, centra después de concederlo.
 - Corregidos los 39 errores de `compileDebugKotlin`.
 - El `ModalBottomSheet` (bloqueaba el mapa) se reemplazó por un panel anclado.
 - Panel rediseñado según Figma; atribución y re-centrado ahora visibles.

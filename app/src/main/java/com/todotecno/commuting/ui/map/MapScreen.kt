@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -17,65 +16,145 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.location.LocationComponentActivationOptions
-import org.maplibre.android.location.LocationComponentOptions
-import org.maplibre.android.location.modes.CameraMode
-import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
-/** Centro de la Home: Plaza Italia, donde se ven los pines del diseno. */
+/** Centro de la Home: Plaza Italia, donde se ven los pines del diseño. */
 val PLAZA_ITALIA = LatLng(-34.5987, -58.3838)
 const val HOME_ZOOM = 14.5
 
 /** Zoom cuando se centra en la ubicación del usuario. */
 const val USER_LOCATION_ZOOM = 17.0
 
+private const val USER_SOURCE_ID = "user-location-source"
+private const val USER_LAYER_ID = "user-location-layer"
+
 /**
- * Interfaz para controlar el mapa desde la UI (Compose).
+ * Controla el mapa desde Compose.
+ *
+ * El punto azul del usuario se dibuja con una capa GeoJSON propia en lugar del
+ * LocationComponent de MapLibre: no depende de la activación de la capa de
+ * ubicación ni de permisos internos, y se actualiza con cada fix del GPS.
+ *
+ * El controlador vive mientras vive la Home (no se destruye al abrir la búsqueda)
+ * y guarda la última ubicación para dibujarla apenas el estilo del mapa esté listo.
  */
-interface MapController {
-    /** Centra la cámara en la ubicación del usuario con animación. */
-    fun animateToUserLocation()
+class MapControllerImpl(
+    private val context: Context,
+) {
+    private var map: MapLibreMap? = null
+    private var style: Style? = null
+    private var lastLocation: Location? = null
+    private var centerWhenReady = false
 
-    /** Centra la cámara en la ubicación del usuario con animación, usando una ubicación de respaldo. */
-    fun animateToUserLocation(fallbackLatLng: LatLng?)
+    /** Se llama cuando el estilo del mapa terminó de cargar. */
+    internal fun attach(mapLibreMap: MapLibreMap, loadedStyle: Style) {
+        map = mapLibreMap
+        style = loadedStyle
+        ensureUserLayer(loadedStyle)
+        lastLocation?.let { drawUser(it) }
+        if (centerWhenReady) {
+            lastLocation?.let { animateTo(it) }
+            if (lastLocation != null) centerWhenReady = false
+        }
+    }
 
-    /** Centra la cámara en una coordenada específica con animación. */
-    fun animateToLocation(latLng: LatLng, zoom: Double = USER_LOCATION_ZOOM)
+    /** Se llama si el mapa se destruye, para no tocarlo nunca más. */
+    internal fun detach() {
+        map = null
+        style = null
+    }
 
-    /** Actualiza la posición del punto de ubicación del usuario en el mapa. */
-    fun updateUserLocation(location: Location)
+    /** Actualiza el punto del usuario. Con null, lo oculta. */
+    fun setUserLocation(location: Location?) {
+        if (location == null) {
+            clearUser()
+            return
+        }
+        lastLocation = location
+        drawUser(location)
+        if (centerWhenReady && map != null) {
+            animateTo(location)
+            centerWhenReady = false
+        }
+    }
 
-    /** Habilita/deshabilita la capa de ubicación del usuario (punto azul). */
-    fun setUserLocationEnabled(enabled: Boolean)
+    /**
+     * Centra el mapa en el usuario. Si todavía no hay ubicación (o el mapa no está listo),
+     * queda pendiente y se aplica cuando llegue el primer fix.
+     */
+    fun centerOnUser() {
+        val loc = lastLocation
+        if (loc != null && map != null) {
+            animateTo(loc)
+            centerWhenReady = false
+        } else {
+            centerWhenReady = true
+        }
+    }
 
-    /** Verifica si la capa de ubicación está habilitada. */
-    fun isUserLocationEnabled(): Boolean
+    private fun ensureUserLayer(s: Style) {
+        if (s.getSource(USER_SOURCE_ID) == null) {
+            s.addSource(GeoJsonSource(USER_SOURCE_ID))
+            s.addLayer(
+                CircleLayer(USER_LAYER_ID, USER_SOURCE_ID).withProperties(
+                    PropertyFactory.circleRadius(8f),
+                    PropertyFactory.circleColor("#0EA5E9"),
+                    PropertyFactory.circleStrokeWidth(3f),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                ),
+            )
+        }
+    }
+
+    private fun drawUser(location: Location) {
+        val s = style ?: return
+        val source = s.getSource(USER_SOURCE_ID) as? GeoJsonSource ?: return
+        source.setGeoJson(
+            Feature.fromGeometry(Point.fromLngLat(location.longitude, location.latitude)),
+        )
+    }
+
+    private fun clearUser() {
+        val s = style ?: return
+        (s.getSource(USER_SOURCE_ID) as? GeoJsonSource)
+            ?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
+    }
+
+    private fun animateTo(location: Location) {
+        val currentMap = map ?: return
+        currentMap.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder()
+                    .target(LatLng(location.latitude, location.longitude))
+                    .zoom(USER_LOCATION_ZOOM)
+                    .build(),
+            ),
+            1000,
+        )
+    }
 }
 
 /**
  * Mapa base con MapLibre + tiles de OpenFreeMap, centrado en CABA.
- *
- * [onMapReady] expone el [MapController] para controlar el mapa desde Compose.
- * [onCameraChanged] se dispara con cada movimiento de camara (para
- * reposicionar overlays Compose anclados al mapa).
+ * Se mantiene montado durante toda la Home: la pantalla de búsqueda se dibuja encima.
  */
 @Composable
 fun MapScreen(
+    controller: MapControllerImpl,
     modifier: Modifier = Modifier,
-    onMapReady: (MapController) -> Unit = {},
-    onCameraChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val mapView = rememberMapViewWithLifecycle(context)
-    val onMapReadyParam = rememberUpdatedState(onMapReady)
-    val onCameraChangedParam = rememberUpdatedState(onCameraChanged)
-
-    // Controlador del mapa que se expone a la UI
-    val mapController = remember(context) { MapControllerImpl(context.applicationContext) }
 
     AndroidView(
         modifier = modifier.fillMaxSize(),
@@ -86,135 +165,16 @@ fun MapScreen(
                         .target(PLAZA_ITALIA)
                         .zoom(HOME_ZOOM)
                         .build()
-                    map.addOnCameraMoveListener { onCameraChangedParam.value() }
-                    map.addOnCameraIdleListener { onCameraChangedParam.value() }
-                    map.setStyle(STYLE_URL) {
-                        // Inicializar el controlador una vez cargado el estilo
-                        mapController.initialize(map)
-                        onMapReadyParam.value(mapController)
+                    map.setStyle(STYLE_URL) { style ->
+                        controller.attach(map, style)
                     }
                 }
             }
         },
     )
-}
 
-/** Implementación del controlador del mapa. */
-private class MapControllerImpl(
-    private val context: Context,
-) : MapController {
-    private var map: MapLibreMap? = null
-    private var userLocationEnabled = false
-    private var pendingLocation: Location? = null
-
-    fun initialize(mapLibreMap: MapLibreMap) {
-        map = mapLibreMap
-        // Si ya estaba habilitado antes de inicializar, activar ahora
-        if (userLocationEnabled) {
-            enableUserLocationLayer(mapLibreMap)
-        }
-    }
-
-    override fun animateToUserLocation() {
-        animateToUserLocation(null)
-    }
-
-    override fun animateToUserLocation(fallbackLatLng: LatLng?) {
-        val currentMap = map ?: return
-        val locationComponent = currentMap.locationComponent
-        val lastKnown = if (
-            locationComponent.isLocationComponentActivated &&
-            locationComponent.isLocationComponentEnabled
-        ) {
-            locationComponent.lastKnownLocation ?: pendingLocation
-        } else {
-            pendingLocation
-        }
-        val targetLatLng = lastKnown?.let { LatLng(it.latitude, it.longitude) } ?: fallbackLatLng
-        targetLatLng?.let { animateCamera(it, USER_LOCATION_ZOOM) }
-    }
-
-    override fun animateToLocation(latLng: LatLng, zoom: Double) {
-        map?.let { animateCamera(latLng, zoom) }
-    }
-
-    override fun updateUserLocation(location: Location) {
-        pendingLocation = location
-        val currentMap = map ?: return
-        val locationComponent = currentMap.locationComponent
-        if (
-            userLocationEnabled &&
-            locationComponent.isLocationComponentActivated &&
-            locationComponent.isLocationComponentEnabled
-        ) {
-            locationComponent.forceLocationUpdate(location)
-        }
-    }
-
-    override fun setUserLocationEnabled(enabled: Boolean) {
-        userLocationEnabled = enabled
-        map?.let { map ->
-            if (enabled) {
-                enableUserLocationLayer(map)
-            } else {
-                disableUserLocationLayer(map)
-            }
-        }
-    }
-
-    override fun isUserLocationEnabled(): Boolean {
-        return userLocationEnabled
-    }
-
-    /** Habilita la capa de ubicación del usuario (punto azul) alimentada por LocationProvider. */
-    private fun enableUserLocationLayer(mapLibreMap: MapLibreMap) {
-        val style = mapLibreMap.style ?: return
-        val locationComponent = mapLibreMap.locationComponent
-
-        try {
-            if (!locationComponent.isLocationComponentActivated) {
-                val componentOptions = LocationComponentOptions.builder(context)
-                    .enableStaleState(false)
-                    .pulseEnabled(true)
-                    .build()
-                val activationOptions = LocationComponentActivationOptions.builder(context, style)
-                    .useDefaultLocationEngine(false)
-                    .locationComponentOptions(componentOptions)
-                    .build()
-                locationComponent.activateLocationComponent(activationOptions)
-            }
-            locationComponent.isLocationComponentEnabled = true
-            locationComponent.cameraMode = CameraMode.NONE
-            locationComponent.renderMode = RenderMode.NORMAL
-            pendingLocation?.let { locationComponent.forceLocationUpdate(it) }
-        } catch (_: SecurityException) {
-            userLocationEnabled = false
-        }
-    }
-
-    /** Deshabilita la capa de ubicación del usuario. */
-    private fun disableUserLocationLayer(mapLibreMap: MapLibreMap) {
-        val locationComponent = mapLibreMap.locationComponent
-        if (locationComponent.isLocationComponentActivated) {
-            try {
-                locationComponent.isLocationComponentEnabled = false
-            } catch (_: SecurityException) {
-                // Ignorar si los permisos fueron revocados
-            }
-        }
-    }
-
-    /** Anima la cámara a una posición específica. */
-    private fun animateCamera(target: LatLng, zoom: Double) {
-        map?.animateCamera(
-            CameraUpdateFactory.newCameraPosition(
-                CameraPosition.Builder()
-                    .target(target)
-                    .zoom(zoom)
-                    .build(),
-            ),
-            1000, // Duración en ms
-        )
+    DisposableEffect(controller) {
+        onDispose { controller.detach() }
     }
 }
 
