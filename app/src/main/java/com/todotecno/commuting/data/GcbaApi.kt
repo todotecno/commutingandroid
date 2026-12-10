@@ -60,7 +60,7 @@ object GcbaApi {
 
     /** Desenrolla el envoltorio {"data": [...]} de las respuestas GCBA. */
     inline fun <reified T> parseLista(payload: String): List<T>? =
-        runCatching { json.decodeFromString<GcbaResponse<T>>(payload).data }.getOrNull()
+        runCatching { Json.decodeFromString<GcbaResponse<T>>(payload).data }.getOrNull()
 }
 
 /** Envolvente estandar de las respuestas del API de Datos GCBA. */
