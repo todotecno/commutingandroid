@@ -1,24 +1,64 @@
-# Commuting (commutingandroid)
+# Commuting (BondiMap BA)
 
-App Android de transporte público en tiempo real para CABA.
+App Android de transporte público en tiempo real para CABA: colectivo, subte, tren y premetro.
+Diseño: [Figma · BondiMap BA](https://www.figma.com/design/oXROpX5SnooJngCzU6m7cG/BondiMap-BA).
 
-## Stack base
-- Kotlin + Jetpack Compose (Material 3), single-activity
-- MapLibre Native + tiles de OpenFreeMap
-- minSdk 26 / targetSdk 35, Gradle Kotlin DSL con version catalog (`gradle/libs.versions.toml`)
+## Estado actual
+
+| Pantalla (Figma) | Estado |
+|---|---|
+| Home (expandida y minimizada) | Implementada, sin pines ni ruta sobre el mapa |
+| Home offline (expandida y minimizada) | Implementada |
+| Buscar línea | Pendiente |
+| Seguir línea (colectivo) | Pendiente |
+| Seguir subte y tren | Pendiente |
+
+## Funciones
+- Mapa MapLibre con tiles de OpenFreeMap.
+- Verificación de conexión con la API y estado offline con reintento.
+- Panel anclado "Transporte cercano": selector de línea, ETA en vivo y estación cercana.
+- Filtro por modo de transporte (afecta el panel).
+- Pendiente: búsqueda, planificador de rutas, ubicación GPS y botón de re-centrar.
+
+## Datos
+La clave de la API del GCBA todavía es un placeholder (`GcbaApi.API_KEY`), así que **la app siempre muestra la pantalla offline**, aunque haya internet.
+Para ver la Home online con datos de ejemplo, en `HomeViewModel.cargar()` usar temporalmente:
+`val feed = HomeEnLinea(DatosDemo.PINES, DatosDemo.LINEAS, DatosDemo.ESTACION)`
+
+La estación cercana es siempre de ejemplo.
+
+## Stack
+Kotlin, Jetpack Compose (Material 3), ViewModel + StateFlow, OkHttp, kotlinx.serialization, MapLibre Native. minSdk 26 / targetSdk 35.
 
 ## Cómo correrlo
-1. Abrir la carpeta en Android Studio (Ladybug o más nuevo). Va a sincronizar Gradle y generar el wrapper solo.
+1. Abrir la carpeta en Android Studio (Ladybug o más nuevo) y sincronizar Gradle.
 2. Correr la configuración `app` en un emulador o dispositivo.
 
-Si querés usar `./gradlew` por consola, generá el wrapper una vez con `gradle wrapper --gradle-version 8.11.1`.
+Para usar `./gradlew` por consola, generar el wrapper una vez: `gradle wrapper --gradle-version 8.11.1`.
 
 ## Estructura
 ```
 app/src/main/java/com/todotecno/commuting/
-├── MainActivity.kt        # entrada, edge-to-edge
+├── MainActivity.kt
+├── data/
+│   ├── GcbaApi.kt          # cliente HTTP y modelos de la API
+│   ├── BondiRepository.kt  # mapea la API a modelos de la UI
+│   ├── HomeModels.kt
+│   └── DatosDemo.kt
 └── ui/
-    ├── CommutingApp.kt    # raíz de la UI / futura navegación
-    ├── map/MapScreen.kt   # mapa base MapLibre
-    └── theme/Theme.kt     # tema Material 3
+    ├── CommutingApp.kt
+    ├── home/
+    │   ├── HomeScreen.kt       # layout de la Home
+    │   ├── HomeSheet.kt        # panel anclado y tarjetas
+    │   ├── BondiComponents.kt  # header, búsqueda, chips, botones
+    │   └── HomeViewModel.kt
+    ├── map/MapScreen.kt
+    └── theme/                  # colores y tema
 ```
+
+## Cambios recientes
+- Corregidos los 39 errores de `compileDebugKotlin`.
+- El `ModalBottomSheet` (bloqueaba el mapa) se reemplazó por un panel anclado.
+- Panel rediseñado según Figma; atribución y re-centrado ahora visibles.
+- Chips con color por modo y scroll horizontal.
+- El modo de cada línea viene de los datos, no del texto del título.

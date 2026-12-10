@@ -57,6 +57,7 @@ class BondiRepository(
                 detalle = a.distancia?.let { "Colectivo más cercano a $it" }
                     ?: DatosDemo.LINEAS[i % DatosDemo.LINEAS.size].detalle,
                 siguienteMin = segundos,
+                modo = modoDe(a.tipo) ?: ModoTransporte.Colectivo,
             )
         }
 

@@ -52,6 +52,7 @@ object DatosDemo {
         ),
         LineaSeguida(
             id = "Subte D",
+            modo = ModoTransporte.Subte,
             titulo = "Subte D · Congreso de Tucumán",
             etaMin = 2,
             parada = "Estación Plaza Italia",
@@ -61,6 +62,7 @@ object DatosDemo {
         ),
         LineaSeguida(
             id = "Mitre",
+            modo = ModoTransporte.Tren,
             titulo = "Tren Mitre · José León Suárez",
             etaMin = 7,
             parada = "Estación Palermo",

@@ -3,6 +3,9 @@ package com.todotecno.commuting.ui.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,8 +46,6 @@ import com.todotecno.commuting.ui.theme.BondiInkSoft
 import com.todotecno.commuting.ui.theme.BondiOutline
 import com.todotecno.commuting.ui.theme.BondiOutlineStrong
 import com.todotecno.commuting.ui.theme.BondiPremetro
-import com.todotecno.commuting.ui.theme.BondiShadowBottomSheet
-import com.todotecno.commuting.ui.theme.BondiShadowCard
 import com.todotecno.commuting.ui.theme.BondiShadowFloating
 import com.todotecno.commuting.ui.theme.BondiSubte
 import com.todotecno.commuting.ui.theme.BondiSurface
@@ -56,7 +54,6 @@ import com.todotecno.commuting.ui.theme.BondiSurfacePale
 import com.todotecno.commuting.ui.theme.BondiTren
 
 /** Color de cada modo de transporte (pines, chips). */
-@Composable
 fun colorModo(modo: ModoTransporte): Color = when (modo) {
     ModoTransporte.Colectivo -> BondiColectivo
     ModoTransporte.Subte -> BondiSubte
@@ -64,7 +61,6 @@ fun colorModo(modo: ModoTransporte): Color = when (modo) {
     ModoTransporte.Premetro -> BondiPremetro
 }
 
-@Composable
 fun iconoModo(modo: ModoTransporte): Int = when (modo) {
     ModoTransporte.Colectivo -> R.drawable.ic_colectivo
     ModoTransporte.Subte -> R.drawable.ic_subte
@@ -72,7 +68,6 @@ fun iconoModo(modo: ModoTransporte): Int = when (modo) {
     ModoTransporte.Premetro -> R.drawable.ic_premetro
 }
 
-@Composable
 fun iconoModoOffline(modo: ModoTransporte): Int = when (modo) {
     ModoTransporte.Colectivo -> R.drawable.ic_colectivo_off
     ModoTransporte.Subte -> R.drawable.ic_subte_off
@@ -88,63 +83,6 @@ fun Modifier.pillFlotante(
     .shadow(sombra, RoundedCornerShape(radio), spotColor = BondiShadowFloating, ambientColor = BondiShadowFloating)
     .clip(RoundedCornerShape(radio))
     .background(BondiSurface)
-
-/** Bottom Sheet container con sombra y bordes redondeados superiores (estilo Figma). */
-@Composable
-fun BondiBottomSheet(
-    modifier: Modifier = Modifier,
-    sheetState: androidx.compose.material3.ModalBottomSheetState,
-    onDismissRequest: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = BondiSurface,
-        modifier = modifier
-            .background(BondiSurface)
-            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .border(1.dp, BondiOutlineStrong, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                spotColor = BondiShadowBottomSheet,
-                ambientColor = BondiShadowBottomSheet
-            ),
-        sheetContent = content,
-    )
-}
-
-/** Contenido del bottom sheet con handle y padding estándar. */
-@Composable
-fun BottomSheetContent(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 8.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Handle / Grabber
-        Grabber()
-        Spacer(Modifier.height(8.dp))
-        content()
-    }
-}
-
-/** Manija de arrastre del bottom sheet (estilo Figma: 40x4dp, centrado). */
-@Composable
-fun Grabber() {
-    Box(
-        modifier = Modifier
-            .width(40.dp)
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(BondiOutline),
-    )
-}
 
 /** Tarjeta de estado vacío offline (estilo Figma: icono + titulo + descripcion + boton). */
 @Composable
@@ -194,110 +132,6 @@ fun OfflineEmptyCard(
             iconRes = R.drawable.ic_refresh,
             onClick = onRetry,
         )
-    }
-}
-
-/** Contenido minimizado del bottom sheet (offline): solo handle + primera fila + botón expandir. */
-@Composable
-fun MinimizedOfflineSheetContent(
-    modifier: Modifier = Modifier,
-    onExpand: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 8.dp, bottom = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Grabber()
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text(
-                    text = "Sin conexión",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BondiInk,
-                )
-                Text(
-                    text = "No hay datos en vivo disponibles",
-                    fontSize = 12.sp,
-                    color = BondiInkSoft,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(BondiSurfacePale)
-                    .clickable(onClick = onExpand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = "Expandir panel",
-                    modifier = Modifier.size(24.dp),
-                    tint = BondiInkMuted,
-                )
-            }
-        }
-    }
-}
-
-/** Contenido minimizado del bottom sheet (online): handle + línea seguida + botón expandir. */
-@Composable
-fun MinimizedOnlineSheetContent(
-    modifier: Modifier = Modifier,
-    linea: String = "Línea 152",
-    eta: String = "3 min",
-    onExpand: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, top = 8.dp, bottom = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Grabber()
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Text(
-                    text = "Siguiendo $linea",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BondiInk,
-                )
-                Text(
-                    text = "Próximo en $eta · Parada más cercana",
-                    fontSize = 12.sp,
-                    color = BondiInkSoft,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(BondiSurfacePale)
-                    .clickable(onClick = onExpand),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = "Expandir panel",
-                    modifier = Modifier.size(24.dp),
-                    tint = BondiInkMuted,
-                )
-            }
-        }
     }
 }
 
@@ -458,7 +292,10 @@ fun FilterChips(
     offline: Boolean,
     onToggle: (ModoTransporte) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         ModoTransporte.entries.forEach { modo ->
             val activo = filtro == modo
             Row(
@@ -473,6 +310,7 @@ fun FilterChips(
                     )
                     .then(if (offline) Modifier else Modifier.clickable { onToggle(modo) })
                     .height(34.dp)
+                    .border(1.dp, if (offline) BondiOutline else colorModo(modo), RoundedCornerShape(17.dp))
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -483,7 +321,7 @@ fun FilterChips(
                     ),
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
-                    colorFilter = if (activo && !offline) ColorFilter.tint(Color.White) else null,
+                    colorFilter = if (offline) null else ColorFilter.tint(if (activo) Color.White else colorModo(modo)),
                 )
                 Text(
                     text = modo.etiqueta,
@@ -501,7 +339,6 @@ fun FilterChips(
 }
 
 /** Pill de atribucion del mapa. */
-@Preview
 @Composable
 fun AttributionPill() {
     Text(
@@ -516,7 +353,6 @@ fun AttributionPill() {
 }
 
 /** Boton circular para re-centrar la camara. */
-@Preview
 @Composable
 fun RecenterButton(offline: Boolean = false, onClick: () -> Unit = {}) {
     Box(

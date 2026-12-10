@@ -27,6 +27,7 @@ data class LineaSeguida(
     val paradaMetros: Int,
     val detalle: String,
     val siguienteMin: Int,
+    val modo: ModoTransporte = ModoTransporte.Colectivo,
 )
 
 /** Estacion cercana para el acceso rapido del panel. */
