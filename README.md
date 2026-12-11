@@ -25,6 +25,7 @@ Diseño: [Figma · BondiMap BA](https://www.figma.com/design/oXROpX5SnooJngCzU6m
 ## Ubicación y pruebas
 - Requiere permiso de ubicación (precisa o aproximada). Si se niega para siempre, el botón abre los ajustes de la app.
 - En el emulador no hay ubicación por defecto: en Android Studio, abrir *Extended controls → Location* y enviar una coordenada (por ejemplo Plaza Italia: -34.5987, -58.3838) para ver el punto y probar el botón de centrar.
+- Si no aparece el punto, la pantalla muestra arriba del botón de centrar el motivo (permiso, GPS desactivado, buscando o error). Si Google Play Services no devuelve ubicación (pasa en emuladores sin Google APIs y en algunos celulares), la app usa el LocationManager del sistema como respaldo. Para más detalle, filtrar Logcat por `CommutingLocation`.
 - Estado sin verificar en dispositivo: el código se revisó leyéndolo, pero no se compiló ni se corrió en un emulador o celular en esta versión. Ver los issues abiertos.
 
 ## Datos

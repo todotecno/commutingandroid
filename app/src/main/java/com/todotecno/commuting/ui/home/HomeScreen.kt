@@ -153,6 +153,7 @@ fun HomeScreen(
             }
 
             Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                LocationStatusPill(state.locationState, hasLocationPermission)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -840,3 +841,27 @@ val PageBackgroundGradient: Brush = Brush.horizontalGradient(
         BondiBgGradientEnd,
     ),
 )
+/** Muestra por qué no aparece el punto de ubicación (permiso, GPS, error o buscando). */
+@Composable
+private fun LocationStatusPill(
+    locationState: LocationProvider.LocationState,
+    hasPermission: Boolean,
+) {
+    val texto = when {
+        !hasPermission -> "Permiso de ubicación desactivado"
+        locationState is LocationProvider.LocationState.Success -> null
+        locationState is LocationProvider.LocationState.Error -> locationState.message
+        locationState == LocationProvider.LocationState.PermissionDenied -> "Permiso de ubicación desactivado"
+        else -> "Buscando tu ubicación…"
+    } ?: return
+
+    Text(
+        text = texto,
+        fontSize = 12.sp,
+        color = BondiInkMuted,
+        modifier = Modifier
+            .padding(start = 16.dp, bottom = 6.dp)
+            .pillFlotante(radio = 11.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}

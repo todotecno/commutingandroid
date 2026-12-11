@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -25,19 +28,19 @@ import kotlinx.coroutines.flow.receiveAsFlow
 /**
  * Proveedor de ubicación usando FusedLocationProviderClient de Google Play Services.
  * Maneja permisos, actualizaciones de ubicación y ciclo de vida.
+ *
+ * Para depurar, filtrar Logcat por la etiqueta "CommutingLocation".
  */
 class LocationProvider(
     context: Context,
 ) : DefaultLifecycleObserver {
 
-    /**
-     * Estado de la ubicación del usuario.
-     */
+    /** Estado de la ubicación del usuario. */
     sealed interface LocationState {
         /** Ubicación disponible. */
         data class Success(val location: Location) : LocationState
 
-        /** Error al obtener la ubicación. */
+        /** Error al obtener la ubicación (con texto para mostrar al usuario). */
         data class Error(val message: String) : LocationState
 
         /** Permisos no concedidos. */
@@ -56,9 +59,9 @@ class LocationProvider(
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(locationResult: LocationResult) {
-            locationResult.lastLocation?.let { location ->
-                _locationState.value = LocationState.Success(location)
-            }
+            val location = locationResult.lastLocation
+            Log.d(TAG, "onLocationResult: ${location?.latitude},${location?.longitude}")
+            location?.let { _locationState.value = LocationState.Success(it) }
         }
     }
 
@@ -84,6 +87,7 @@ class LocationProvider(
         if (hasLocationPermission()) {
             requestLocationUpdates()
         } else {
+            Log.d(TAG, "startLocationUpdates: sin permiso")
             _locationState.value = LocationState.PermissionDenied
         }
     }
@@ -93,6 +97,44 @@ class LocationProvider(
         currentLocationCancellation?.cancel()
         currentLocationCancellation = null
         fusedLocationClient.removeLocationUpdates(locationCallback)
+        stopPlatformFallback()
+    }
+
+    /**
+     * Fallback: si Google Play Services no devuelve ubicación (pasa en emuladores sin
+     * Google APIs y en algunos celulares), se usa el LocationManager del sistema.
+     */
+    private val platformListener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            Log.d(TAG, "platform fix: ${location.provider} ${location.latitude},${location.longitude}")
+            _locationState.value = LocationState.Success(location)
+        }
+    }
+    private var platformActive = false
+
+    private fun startPlatformFallback() {
+        if (platformActive) return
+        val lm = appContext.getSystemService(LocationManager::class.java) ?: return
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { lm.isProviderEnabled(it) }
+        Log.d(TAG, "platform fallback providers activos: $providers")
+        try {
+            providers.forEach { provider ->
+                lm.getLastKnownLocation(provider)?.let {
+                    _locationState.value = LocationState.Success(it)
+                }
+                lm.requestLocationUpdates(provider, 5_000L, 0f, platformListener, Looper.getMainLooper())
+            }
+            platformActive = providers.isNotEmpty()
+        } catch (e: SecurityException) {
+            Log.e(TAG, "platform fallback sin permiso", e)
+        }
+    }
+
+    private fun stopPlatformFallback() {
+        if (!platformActive) return
+        appContext.getSystemService(LocationManager::class.java)?.removeUpdates(platformListener)
+        platformActive = false
     }
 
     /** Verifica si la app tiene permisos de ubicación (precisa o aproximada). */
@@ -114,13 +156,29 @@ class LocationProvider(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** true si el GPS o la ubicación por red están activados en el celular. */
+    private fun isLocationServiceEnabled(): Boolean {
+        val lm = appContext.getSystemService(LocationManager::class.java) ?: return false
+        return lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+    }
+
     /** Solicita actualizaciones de ubicación y un fix inmediato. */
     private fun requestLocationUpdates() {
+        if (!isLocationServiceEnabled()) {
+            Log.w(TAG, "requestLocationUpdates: GPS/ubicación desactivados en el sistema")
+            _locationState.value = LocationState.Error(
+                "La ubicación del celular está desactivada. Activala en Ajustes.",
+            )
+            return
+        }
+
         val priority = if (hasFineLocationPermission()) {
             Priority.PRIORITY_HIGH_ACCURACY
         } else {
             Priority.PRIORITY_BALANCED_POWER_ACCURACY
         }
+        Log.d(TAG, "requestLocationUpdates: priority=$priority")
 
         val locationRequest = LocationRequest.Builder(priority, 5_000L)
             .setWaitForAccurateLocation(false)
@@ -134,27 +192,36 @@ class LocationProvider(
                 locationCallback,
                 Looper.getMainLooper(),
             ).addOnFailureListener { e ->
+                Log.e(TAG, "requestLocationUpdates falló", e)
                 _locationState.value = LocationState.Error(e.message ?: "Error desconocido")
             }
 
-            // Obtener última ubicación conocida inmediatamente
+            // Última ubicación conocida: respuesta inmediata si existe.
             fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-                if (location != null) {
-                    _locationState.value = LocationState.Success(location)
-                }
+                Log.d(TAG, "lastLocation: ${location?.latitude},${location?.longitude}")
+                if (location != null) _locationState.value = LocationState.Success(location)
             }
 
-            // Solicitar también una ubicación actual inmediata por si lastLocation es null o viejo
+            // Pedido de un fix actual.
             currentLocationCancellation?.cancel()
             val cancellation = CancellationTokenSource()
             currentLocationCancellation = cancellation
             fusedLocationClient.getCurrentLocation(priority, cancellation.token)
                 .addOnSuccessListener { location ->
+                    Log.d(TAG, "getCurrentLocation: ${location?.latitude},${location?.longitude}")
                     if (location != null) {
                         _locationState.value = LocationState.Success(location)
+                    } else {
+                        Log.w(TAG, "Google Play Services no devolvió ubicación; uso LocationManager")
+                        startPlatformFallback()
                     }
                 }
-        } catch (_: SecurityException) {
+                .addOnFailureListener { e ->
+                    Log.e(TAG, "getCurrentLocation falló; uso LocationManager", e)
+                    startPlatformFallback()
+                }
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException al pedir ubicación", e)
             _locationState.value = LocationState.PermissionDenied
         }
     }
@@ -172,9 +239,16 @@ class LocationProvider(
 
     /** Fuerza el reinicio de actualizaciones de ubicación (útil al conceder permisos en runtime). */
     fun forceStartLocationUpdates() {
+        Log.d(TAG, "forceStartLocationUpdates")
         if (hasLocationPermission()) {
             stopLocationUpdates()
             startLocationUpdates()
+        } else {
+            _locationState.value = LocationState.PermissionDenied
         }
+    }
+
+    private companion object {
+        const val TAG = "CommutingLocation"
     }
 }
