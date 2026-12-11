@@ -2,12 +2,26 @@ package com.todotecno.commuting.ui.map
 
 import android.content.Context
 import android.location.Location
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -19,12 +33,7 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.PropertyFactory
-import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.geojson.Feature
-import org.maplibre.geojson.FeatureCollection
-import org.maplibre.geojson.Point
+import kotlin.math.roundToInt
 
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 
@@ -35,54 +44,53 @@ const val HOME_ZOOM = 14.5
 /** Zoom cuando se centra en la ubicación del usuario. */
 const val USER_LOCATION_ZOOM = 17.0
 
-private const val USER_SOURCE_ID = "user-location-source"
-private const val USER_LAYER_ID = "user-location-layer"
-
 /**
  * Controla el mapa desde Compose.
  *
- * El punto azul del usuario se dibuja con una capa GeoJSON propia en lugar del
- * LocationComponent de MapLibre: no depende de la activación de la capa de
- * ubicación ni de permisos internos, y se actualiza con cada fix del GPS.
+ * El punto del usuario NO se dibuja dentro del mapa (capas GL), porque en algunos
+ * celulares no se renderiza. En su lugar, se calcula la posición en pantalla de la
+ * ubicación y [userScreenPosition] la expone para que Compose dibuje un punto normal
+ * encima del mapa. Se actualiza en cada movimiento de cámara y con cada fix del GPS.
  *
- * El controlador vive mientras vive la Home (no se destruye al abrir la búsqueda)
- * y guarda la última ubicación para dibujarla apenas el estilo del mapa esté listo.
+ * El controlador vive mientras vive la Home y guarda la última ubicación para
+ * centrar apenas el mapa esté listo.
  */
 class MapControllerImpl(
     private val context: Context,
 ) {
     private var map: MapLibreMap? = null
-    private var style: Style? = null
     private var lastLocation: Location? = null
     private var centerWhenReady = false
 
-    /** Se llama cuando el estilo del mapa terminó de cargar. */
-    internal fun attach(mapLibreMap: MapLibreMap, loadedStyle: Style) {
+    /** Posición en píxeles del usuario dentro del mapa, o null si no se conoce. */
+    var userScreenPosition: Offset? by mutableStateOf(null)
+        private set
+
+    /** Se llama cuando el mapa y su estilo están listos. */
+    internal fun attach(mapLibreMap: MapLibreMap) {
         map = mapLibreMap
-        style = loadedStyle
-        ensureUserLayer(loadedStyle)
-        lastLocation?.let { drawUser(it) }
+        mapLibreMap.addOnCameraMoveListener { updateUserScreenPosition() }
+        mapLibreMap.addOnCameraIdleListener { updateUserScreenPosition() }
+        updateUserScreenPosition()
         if (centerWhenReady) {
-            lastLocation?.let { animateTo(it) }
-            if (lastLocation != null) centerWhenReady = false
+            lastLocation?.let {
+                animateTo(it)
+                centerWhenReady = false
+            }
         }
     }
 
     /** Se llama si el mapa se destruye, para no tocarlo nunca más. */
     internal fun detach() {
         map = null
-        style = null
+        userScreenPosition = null
     }
 
-    /** Actualiza el punto del usuario. Con null, lo oculta. */
+    /** Actualiza la ubicación del usuario. Con null, oculta el punto. */
     fun setUserLocation(location: Location?) {
-        if (location == null) {
-            clearUser()
-            return
-        }
         lastLocation = location
-        drawUser(location)
-        if (centerWhenReady && map != null) {
+        updateUserScreenPosition()
+        if (location != null && centerWhenReady && map != null) {
             animateTo(location)
             centerWhenReady = false
         }
@@ -102,32 +110,15 @@ class MapControllerImpl(
         }
     }
 
-    private fun ensureUserLayer(s: Style) {
-        if (s.getSource(USER_SOURCE_ID) == null) {
-            s.addSource(GeoJsonSource(USER_SOURCE_ID))
-            s.addLayer(
-                CircleLayer(USER_LAYER_ID, USER_SOURCE_ID).withProperties(
-                    PropertyFactory.circleRadius(8f),
-                    PropertyFactory.circleColor("#0EA5E9"),
-                    PropertyFactory.circleStrokeWidth(3f),
-                    PropertyFactory.circleStrokeColor("#FFFFFF"),
-                ),
-            )
+    private fun updateUserScreenPosition() {
+        val currentMap = map
+        val loc = lastLocation
+        userScreenPosition = if (currentMap == null || loc == null) {
+            null
+        } else {
+            val p = currentMap.projection.toScreenLocation(LatLng(loc.latitude, loc.longitude))
+            Offset(p.x, p.y)
         }
-    }
-
-    private fun drawUser(location: Location) {
-        val s = style ?: return
-        val source = s.getSource(USER_SOURCE_ID) as? GeoJsonSource ?: return
-        source.setGeoJson(
-            Feature.fromGeometry(Point.fromLngLat(location.longitude, location.latitude)),
-        )
-    }
-
-    private fun clearUser() {
-        val s = style ?: return
-        (s.getSource(USER_SOURCE_ID) as? GeoJsonSource)
-            ?.setGeoJson(FeatureCollection.fromFeatures(emptyList<Feature>()))
     }
 
     private fun animateTo(location: Location) {
@@ -165,8 +156,8 @@ fun MapScreen(
                         .target(PLAZA_ITALIA)
                         .zoom(HOME_ZOOM)
                         .build()
-                    map.setStyle(STYLE_URL) { style ->
-                        controller.attach(map, style)
+                    map.setStyle(STYLE_URL) {
+                        controller.attach(map)
                     }
                 }
             }
@@ -175,6 +166,28 @@ fun MapScreen(
 
     DisposableEffect(controller) {
         onDispose { controller.detach() }
+    }
+}
+
+/**
+ * Punto azul de la ubicación del usuario, dibujado con Compose encima del mapa.
+ * Se oculta mientras no haya ubicación.
+ */
+@Composable
+fun UserLocationDot(controller: MapControllerImpl, modifier: Modifier = Modifier) {
+    val position = controller.userScreenPosition ?: return
+    Box(
+        modifier = modifier
+            .fillMaxSize(),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(position.x.roundToInt() - 9.dp.roundToPx(), position.y.roundToInt() - 9.dp.roundToPx()) }
+                .size(18.dp)
+                .background(Color(0xFF0EA5E9), CircleShape)
+                .border(3.dp, Color.White, CircleShape),
+        )
     }
 }
 

@@ -66,7 +66,7 @@ app/src/main/java/com/todotecno/commuting/
 
 ## Cambios recientes
 - **Crash al abrir la búsqueda corregido.** Antes, al abrir la búsqueda el mapa se destruía pero el controlador seguía apuntando a él, y las actualizaciones de GPS lo tocaban después y la app caía. Ahora el mapa queda montado debajo de la búsqueda y el controlador se desconecta explícitamente cuando el mapa se destruye.
-- **Punto de ubicación del usuario.** Se dibuja con una capa GeoJSON propia (`ui/map/MapScreen.kt`) en lugar del `LocationComponent` de MapLibre, que no mostraba el punto. Se actualiza con cada fix del GPS y se oculta si no hay permiso.
+- **Punto de ubicación del usuario.** Se dibuja con Compose encima del mapa, usando la proyección de MapLibre para ubicarlo en pantalla. No usa capas GL, que no se renderizaban en algunos celulares. Se actualiza con cada movimiento de cámara y con cada fix del GPS.
 - **Botón de centrar.** Si ya hay ubicación, anima la cámara al usuario. Si todavía no hay fix, pide el GPS y centra apenas llega la primera posición. Si el permiso se concede desde el botón, centra después de concederlo.
 - Corregidos los 39 errores de `compileDebugKotlin`.
 - El `ModalBottomSheet` (bloqueaba el mapa) se reemplazó por un panel anclado.

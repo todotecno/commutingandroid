@@ -44,6 +44,7 @@ import com.todotecno.commuting.R
 import com.todotecno.commuting.data.LocationProvider
 import com.todotecno.commuting.ui.map.MapControllerImpl
 import com.todotecno.commuting.ui.map.MapScreen
+import com.todotecno.commuting.ui.map.UserLocationDot
 import com.todotecno.commuting.ui.theme.*
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -117,6 +118,8 @@ fun HomeScreen(
     Box(modifier = modifier.fillMaxSize()) {
         // El mapa queda montado siempre; la búsqueda se dibuja encima.
         MapScreen(controller = mapController)
+        // Punto del usuario dibujado en Compose sobre el mapa (no depende del renderizado GL).
+        UserLocationDot(controller = mapController)
 
         if (state.nav != NavHome.Busqueda) {
             Column(
